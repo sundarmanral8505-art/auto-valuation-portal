@@ -5,70 +5,177 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Auto Valuation Portal</title>
     <style>
-      body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; }
-      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-      label { display: flex; flex-direction: column; font-size: 14px; gap: 4px; }
-      input, select, button { padding: 10px; font-size: 15px; }
-      button { margin-top: 16px; cursor: pointer; }
-      pre { background: #f4f4f5; padding: 14px; border-radius: 8px; overflow-x: auto; }
+      body {
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        max-width: 720px;
+        margin: 40px auto;
+        padding: 0 16px;
+        color: #111827;
+        background: #ffffff;
+      }
+      h1 {
+        margin-bottom: 24px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+      .full {
+        grid-column: 1 / -1;
+      }
+      label {
+        display: block;
+        font-size: 14px;
+        font-weight: 600;
+        margin-bottom: 6px;
+      }
+      input,
+      select {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 10px 12px;
+        font-size: 15px;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        background: #fff;
+      }
+      button {
+        margin-top: 18px;
+        padding: 10px 18px;
+        font-size: 15px;
+        font-weight: 600;
+        border: 1px solid #94a3b8;
+        border-radius: 6px;
+        background: #f1f5f9;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+      h2 {
+        margin-top: 28px;
+        margin-bottom: 10px;
+      }
+      pre {
+        background: #f4f4f5;
+        padding: 16px;
+        border-radius: 8px;
+        overflow-x: auto;
+        font-size: 14px;
+        line-height: 1.45;
+      }
+      @media (max-width: 600px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
     </style>
   </head>
   <body>
     <h1>Auto Valuation Portal</h1>
-    <label style="margin-bottom: 12px;">
-      API Base URL
-      <input id="apiUrl" value="https://auto-valuation-portal.onrender.com" />
-    </label>
 
-    <form id="valForm">
+    <form id="valuationForm">
       <div class="grid">
-        <label>Brand <input name="brand" value="Maruti" required /></label>
-        <label>Model <input name="model" value="Swift" required /></label>
-        <label>Year <input name="year" type="number" value="2020" required /></label>
-        <label>KM Driven <input name="km_driven" type="number" value="45000" required /></label>
-        <label>
-          Fuel Type
-          <select name="fuel_type">
-            <option value="Petrol">Petrol</option>
+        <div class="full">
+          <label for="apiUrl">API Base URL</label>
+          <input
+            id="apiUrl"
+            name="apiUrl"
+            type="url"
+            value="https://auto-valuation-portal.onrender.com"
+            required
+          />
+        </div>
+
+        <div>
+          <label for="brand">Brand</label>
+          <input id="brand" name="brand" type="text" value="Maruti" required />
+        </div>
+
+        <div>
+          <label for="model">Model</label>
+          <input id="model" name="model" type="text" value="Swift" required />
+        </div>
+
+        <div>
+          <label for="year">Year</label>
+          <input id="year" name="year" type="number" value="2019" min="1990" max="2026" required />
+        </div>
+
+        <div>
+          <label for="kmDriven">KM Driven</label>
+          <input id="kmDriven" name="kmDriven" type="number" value="32000" min="0" required />
+        </div>
+
+        <div>
+          <label for="fuelType">Fuel Type</label>
+          <select id="fuelType" name="fuelType">
+            <option value="Petrol" selected>Petrol</option>
             <option value="Diesel">Diesel</option>
             <option value="CNG">CNG</option>
+            <option value="LPG">LPG</option>
+            <option value="Electric">Electric</option>
           </select>
-        </label>
-        <label>
-          Seller Type
-          <select name="seller_type">
-            <option value="Individual">Individual</option>
+        </div>
+
+        <div>
+          <label for="sellerType">Seller Type</label>
+          <select id="sellerType" name="sellerType">
+            <option value="Individual" selected>Individual</option>
             <option value="Dealer">Dealer</option>
+            <option value="Trustmark Dealer">Trustmark Dealer</option>
           </select>
-        </label>
+        </div>
       </div>
-      <button type="submit">Get Valuation</button>
+
+      <button id="submitBtn" type="submit">Get Valuation</button>
     </form>
 
-    <h3>Response</h3>
-    <pre id="output">Waiting for request...</pre>
+    <h2>Response</h2>
+    <pre id="responseBox">Ready.</pre>
 
     <script>
-      const form = document.getElementById("valForm");
-      const output = document.getElementById("output");
-      form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const base = document.getElementById("apiUrl").value.replace(/\/$/, "");
-        const fd = new FormData(form);
-        const payload = Object.fromEntries(fd.entries());
-        payload.year = Number(payload.year);
-        payload.km_driven = Number(payload.km_driven);
+      const form = document.getElementById("valuationForm");
+      const submitBtn = document.getElementById("submitBtn");
+      const responseBox = document.getElementById("responseBox");
 
-        output.textContent = "Loading...";
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const baseUrl = document.getElementById("apiUrl").value.trim().replace(/\/+$/, "");
+        const payload = {
+          brand: document.getElementById("brand").value.trim(),
+          model: document.getElementById("model").value.trim(),
+          year: Number(document.getElementById("year").value),
+          km_driven: Number(document.getElementById("kmDriven").value),
+          fuel_type: document.getElementById("fuelType").value,
+          seller_type: document.getElementById("sellerType").value,
+          model_choice: "auto",
+        };
+
+        submitBtn.disabled = true;
+        responseBox.textContent = "Fetching valuation...";
+
         try {
-          const res = await fetch(`${base}/predict`, {
+          const res = await fetch(`${baseUrl}/predict`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
           });
-          output.textContent = JSON.stringify(await res.json(), null, 2);
+
+          const text = await res.text();
+          try {
+            const data = JSON.parse(text);
+            responseBox.textContent = JSON.stringify(data, null, 2);
+          } catch {
+            responseBox.textContent = text;
+          }
         } catch (err) {
-          output.textContent = `Error: ${err.message}`;
+          responseBox.textContent = `Error: ${err.message}`;
+        } finally {
+          submitBtn.disabled = false;
         }
       });
     </script>
