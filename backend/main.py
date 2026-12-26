@@ -30,6 +30,12 @@ xgb_model = None
 load_errors = []
 dataset_rows = []
 
+SELLER_MULTIPLIERS = {
+    "individual": 1.0,
+    "dealer": 1.05,
+    "trustmark dealer": 1.08,
+}
+
 
 def _load_pickle_or_joblib(path: Path):
     with open(path, "rb") as f:
@@ -169,53 +175,41 @@ def _dataset_anchor_price(req: ValuationRequest):
         if brand_q in r["name"] and model_q in r["name"] and (not fuel_q or fuel_q in r["fuel"])
     ]
     if exact_matches:
-        return statistics.median(exact_matches), "dataset_brand_model_fuel"
+        return statistics.median(exact_matches), "dataset_brand_model_fuel", "medium"
 
     brand_matches = [
         r["price_inr"] for r in dataset_rows if brand_q and brand_q in r["name"]
     ]
     if brand_matches:
-        return statistics.median(brand_matches), "dataset_brand_median"
+        return statistics.median(brand_matches), "dataset_brand_median", "low"
 
-    return None, None
+    return None, None, "low"
 
 
 @app.post("/predict")
 def predict_price(req: ValuationRequest):
-    if req.model_choice in ("auto", "gbm") and gbm_pipeline is not None:
-        return {
-            "status": "ready_for_mapping",
-            "engine": "GBM_Regressor_pipeline.pkl",
-            "input": req.model_dump(),
-            "note": "Pipeline loaded; feature column mapping next.",
-            "warnings": load_errors,
-        }
-
-    if req.model_choice in ("auto", "xgb") and xgb_model is not None:
-        return {
-            "status": "ready_for_mapping",
-            "engine": "Best_model.xgb",
-            "input": req.model_dump(),
-            "note": "XGB model loaded; scaled feature mapping next.",
-            "warnings": load_errors,
-        }
-
     age = max(0, 2026 - req.year)
-    anchor, source = _dataset_anchor_price(req)
+    seller_mult = SELLER_MULTIPLIERS.get(req.seller_type.strip().lower(), 1.0)
+    anchor, source, confidence = _dataset_anchor_price(req)
 
     if anchor is not None:
-        adjusted = anchor * (0.94 ** min(age, 12)) - (req.km_driven * 0.25)
+        adjusted = (anchor * (0.94 ** min(age, 12)) - (req.km_driven * 0.25)) * seller_mult
         estimate = max(80000, int(adjusted))
         status = "dataset_estimate"
+        note = "Estimated from dataset median with age, mileage, and seller adjustments."
     else:
-        estimate = max(100000, int(900000 * (0.88 ** age) - (req.km_driven * 0.4)))
+        adjusted = (900000 * (0.88 ** age) - (req.km_driven * 0.4)) * seller_mult
+        estimate = max(100000, int(adjusted))
         status = "fallback_estimate"
         source = "formula_fallback"
+        confidence = "low"
+        note = "No matching car found in dataset; using depreciation fallback."
 
     return {
         "status": status,
         "source": source,
+        "confidence": confidence,
         "estimated_price_inr": estimate,
+        "note": note,
         "input": req.model_dump(),
-        "warnings": load_errors,
     }
