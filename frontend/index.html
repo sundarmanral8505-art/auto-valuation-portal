@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Auto Valuation Portal</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      label { display: flex; flex-direction: column; font-size: 14px; gap: 4px; }
+      input, select, button { padding: 10px; font-size: 15px; }
+      button { margin-top: 16px; cursor: pointer; }
+      pre { background: #f4f4f5; padding: 14px; border-radius: 8px; overflow-x: auto; }
+    </style>
+  </head>
+  <body>
+    <h1>Auto Valuation Portal</h1>
+    <label style="margin-bottom: 12px;">
+      API Base URL
+      <input id="apiUrl" value="http://127.0.0.1:8000" />
+    </label>
+
+    <form id="valForm">
+      <div class="grid">
+        <label>Brand <input name="brand" value="Maruti" required /></label>
+        <label>Model <input name="model" value="Swift" required /></label>
+        <label>Year <input name="year" type="number" value="2020" required /></label>
+        <label>KM Driven <input name="km_driven" type="number" value="45000" required /></label>
+        <label>
+          Fuel Type
+          <select name="fuel_type">
+            <option value="Petrol">Petrol</option>
+            <option value="Diesel">Diesel</option>
+            <option value="CNG">CNG</option>
+          </select>
+        </label>
+        <label>
+          Seller Type
+          <select name="seller_type">
+            <option value="Individual">Individual</option>
+            <option value="Dealer">Dealer</option>
+          </select>
+        </label>
+      </div>
+      <button type="submit">Get Valuation</button>
+    </form>
+
+    <h3>Response</h3>
+    <pre id="output">Waiting for request...</pre>
+
+    <script>
+      const form = document.getElementById("valForm");
+      const output = document.getElementById("output");
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const base = document.getElementById("apiUrl").value.replace(/\/$/, "");
+        const fd = new FormData(form);
+        const payload = Object.fromEntries(fd.entries());
+        payload.year = Number(payload.year);
+        payload.km_driven = Number(payload.km_driven);
+
+        output.textContent = "Loading...";
+        try {
+          const res = await fetch(`${base}/predict`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          output.textContent = JSON.stringify(await res.json(), null, 2);
+        } catch (err) {
+          output.textContent = `Error: ${err.message}`;
+        }
+      });
+    </script>
+  </body>
+</html>
